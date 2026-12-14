@@ -6,10 +6,8 @@
 #include <cmath>
 #include <cstddef>
 #include <set>
-#include <stdexcept>
 #include <string>
 #include <tuple>
-#include <utility>
 #include <vector>
 
 namespace colex {
@@ -29,11 +27,7 @@ namespace {
 
 }  // namespace
 
-std::string_view ReadingOrderStrategy::name() const noexcept {
-    return "reading-order";
-}
-
-Sequence ReadingOrderStrategy::order(const std::vector<CellRect>& cells) const {
+Sequence SequenceManager::sequence(const std::vector<CellRect>& cells) const {
     Sequence sequence;
     if (cells.empty()) {
         return sequence;
@@ -87,21 +81,6 @@ Sequence ReadingOrderStrategy::order(const std::vector<CellRect>& cells) const {
         sequence.columns = std::max(sequence.columns, entry.column + 1);
     }
     return sequence;
-}
-
-SequenceManager::SequenceManager(std::unique_ptr<OrderingStrategy> strategy)
-    : strategy_(std::move(strategy)) {
-    if (!strategy_) {
-        throw std::invalid_argument("ordering strategy must not be null");
-    }
-}
-
-Sequence SequenceManager::sequence(const std::vector<CellRect>& cells) const {
-    return strategy_->order(cells);
-}
-
-std::string_view SequenceManager::strategy_name() const noexcept {
-    return strategy_->name();
 }
 
 std::vector<std::string> validate_sequence(const Sequence& sequence,

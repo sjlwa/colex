@@ -2,31 +2,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <memory>
-#include <string>
-#include <string_view>
 #include <vector>
 
 namespace {
-
-class ReverseStrategy final : public colex::OrderingStrategy {
-public:
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "reverse";
-    }
-
-    [[nodiscard]] colex::Sequence order(const std::vector<colex::CellRect>& cells) const override {
-        colex::Sequence sequence;
-        sequence.rows = cells.empty() ? 0 : 1;
-        for (auto it = cells.rbegin(); it != cells.rend(); ++it) {
-            sequence.entries.push_back(
-                {*it, 0, static_cast<int>(sequence.entries.size()),
-                 static_cast<int>(sequence.entries.size()) + 1});
-        }
-        sequence.columns = static_cast<int>(sequence.entries.size());
-        return sequence;
-    }
-};
 
 void require_xy(const colex::SequencedCell& entry, int x, int y) {
     REQUIRE(entry.cell.x == x);
@@ -149,16 +127,4 @@ TEST_CASE("validate_sequence reports ordering and structural problems", "[sequen
     duplicated.entries.push_back({{0, 0, 20, 20}, 0, 0, 1});
     duplicated.entries.push_back({{0, 0, 20, 20}, 0, 1, 2});
     REQUIRE_FALSE(colex::validate_sequence(duplicated, {40, 20}).empty());
-}
-
-TEST_CASE("sequence manager supports injected ordering strategies", "[sequence]") {
-    const std::vector<colex::CellRect> cells = {{0, 0, 10, 10}, {20, 0, 10, 10}};
-
-    const colex::SequenceManager manager(std::make_unique<ReverseStrategy>());
-    REQUIRE(manager.strategy_name() == "reverse");
-
-    const colex::Sequence sequence = manager.sequence(cells);
-    REQUIRE(sequence.size() == 2);
-    REQUIRE(sequence.entries.front().cell == cells.back());
-    REQUIRE(sequence.entries.back().cell == cells.front());
 }
