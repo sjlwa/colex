@@ -7,6 +7,7 @@ colex_core_sources = files(
   'core/projection_detector.cpp',
   'core/extractor.cpp',
   'core/sequence.cpp',
+  'core/order.cpp',
 )
 
 colex_core_deps = [
