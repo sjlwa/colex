@@ -1,0 +1,51 @@
+#pragma once
+
+#include "colex/core/types.hpp"
+
+#include <opencv2/core.hpp>
+
+#include <filesystem>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace colex {
+
+class ExtractionError : public std::runtime_error {
+public:
+    explicit ExtractionError(const std::string& message) : std::runtime_error(message) {}
+};
+
+struct ExtractionOptions {
+    std::string prefix = "frame";
+    int start_index = 1;
+    int index_width = 4;
+    std::string extension = ".png";
+};
+
+struct ExtractedFrame {
+    int index = 0;
+    CellRect cell;
+    std::filesystem::path file;
+};
+
+struct ExtractionResult {
+    std::vector<ExtractedFrame> frames;
+    std::vector<std::string> warnings;
+};
+
+class ImageExtractor {
+public:
+    explicit ImageExtractor(ExtractionOptions options = {});
+
+    [[nodiscard]] std::filesystem::path filename_for(int index) const;
+
+    [[nodiscard]] ExtractionResult extract(const cv::Mat& image,
+                                           const DetectionResult& detection,
+                                           const std::filesystem::path& output_directory) const;
+
+private:
+    ExtractionOptions options_;
+};
+
+}  // namespace colex
