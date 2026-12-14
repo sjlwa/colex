@@ -9,6 +9,7 @@ unit_tests = executable(
     'extractor_test.cpp',
     'sequence_test.cpp',
     'order_test.cpp',
+    'source_test.cpp',
   ),
   include_directories : colex_include,
   dependencies : [colex_dep, catch2_dep],

@@ -8,6 +8,7 @@ colex_core_sources = files(
   'core/extractor.cpp',
   'core/sequence.cpp',
   'core/order.cpp',
+  'core/source.cpp',
 )
 
 colex_core_deps = [
