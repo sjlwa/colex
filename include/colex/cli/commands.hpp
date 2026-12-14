@@ -18,6 +18,8 @@ struct ExtractOptions {
     std::string order_expression;
     std::filesystem::path output;
     colex::FrameFormat format = colex::FrameFormat::webp;
+    bool remove_background = false;
+    int background_tolerance = 12;
 };
 
 struct VideoOptions {

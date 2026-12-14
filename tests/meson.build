@@ -6,6 +6,7 @@ unit_tests = executable(
     'image_test.cpp',
     'types_test.cpp',
     'detector_test.cpp',
+    'background_test.cpp',
     'extractor_test.cpp',
     'sequence_test.cpp',
     'order_test.cpp',

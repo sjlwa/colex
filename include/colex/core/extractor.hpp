@@ -27,6 +27,8 @@ struct ExtractionOptions {
     int start_index = 1;
     int index_width = 4;
     FrameFormat format = FrameFormat::webp;
+    bool remove_background = false;
+    int background_tolerance = 12;
 };
 
 struct FrameCrop {

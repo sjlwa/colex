@@ -178,6 +178,49 @@ TEST_CASE("extractor supports JPEG input and PNG output", "[extractor]") {
     }
 }
 
+TEST_CASE("extractor removes background from WebP frames", "[extractor][background]") {
+    TempDir dir;
+    cv::Mat image(30, 30, CV_8UC3, cv::Scalar(255, 255, 255));
+    image(cv::Rect(10, 10, 10, 10)).setTo(cv::Scalar(0, 0, 255));
+    const colex::Sequence sequence = single_cell_sequence(30, 30);
+
+    colex::ExtractionOptions options;
+    options.remove_background = true;
+    const colex::ExtractionResult result =
+        colex::ImageExtractor(options).extract(image, sequence, dir.path() / "frames");
+
+    REQUIRE(result.frames.size() == 1);
+    REQUIRE(result.frames.front().file.extension() == ".webp");
+
+    const cv::Mat extracted =
+        cv::imread(result.frames.front().file.string(), cv::IMREAD_UNCHANGED);
+    REQUIRE(extracted.type() == CV_8UC4);
+    REQUIRE(extracted.at<cv::Vec4b>(0, 0)[3] == 0);
+    REQUIRE(extracted.at<cv::Vec4b>(15, 15)[3] == 255);
+}
+
+TEST_CASE("extractor removes background from PNG frames", "[extractor][background]") {
+    TempDir dir;
+    cv::Mat image(30, 30, CV_8UC3, cv::Scalar(255, 255, 255));
+    image(cv::Rect(10, 10, 10, 10)).setTo(cv::Scalar(0, 0, 255));
+    const colex::Sequence sequence = single_cell_sequence(30, 30);
+
+    colex::ExtractionOptions options;
+    options.format = colex::FrameFormat::png;
+    options.remove_background = true;
+    const colex::ExtractionResult result =
+        colex::ImageExtractor(options).extract(image, sequence, dir.path() / "frames");
+
+    REQUIRE(result.frames.size() == 1);
+    REQUIRE(result.frames.front().file.extension() == ".png");
+
+    const cv::Mat extracted =
+        cv::imread(result.frames.front().file.string(), cv::IMREAD_UNCHANGED);
+    REQUIRE(extracted.type() == CV_8UC4);
+    REQUIRE(extracted.at<cv::Vec4b>(0, 0)[3] == 0);
+    REQUIRE(extracted.at<cv::Vec4b>(15, 15)[3] == 255);
+}
+
 TEST_CASE("extractor skips invalid cells with warnings", "[extractor]") {
     TempDir dir;
     const cv::Mat image(50, 50, CV_8UC3, cv::Scalar(10, 20, 30));

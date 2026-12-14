@@ -76,6 +76,12 @@ int run(int argc, char** argv) {
                         "Output frame format: webp (lossless, default) or png")
         ->default_val("webp")
         ->check(CLI::IsMember({"webp", "png"}));
+    extract->add_flag("--remove-background", extract_options.remove_background,
+                      "Make border-connected background transparent (WebP/PNG)");
+    extract->add_option("--background-tolerance", extract_options.background_tolerance,
+                        "Background color tolerance (0-255)")
+        ->default_val(12)
+        ->check(CLI::Range(0, 255));
     extract->add_option("--order-expr", extract_options.order_expression,
                         "S-expression frame order, e.g. '(concat (interleave a b) c)'");
 

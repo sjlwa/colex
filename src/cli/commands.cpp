@@ -136,6 +136,8 @@ int run_extract(const ExtractOptions& options) {
 
         ExtractionOptions extraction_options;
         extraction_options.format = options.format;
+        extraction_options.remove_background = options.remove_background;
+        extraction_options.background_tolerance = options.background_tolerance;
         const ExtractionResult result =
             extract_sources(sources, global, extraction_options, options.output);
         for (const std::string& warning : result.warnings) {

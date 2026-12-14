@@ -1,5 +1,6 @@
 #include "colex/core/extractor.hpp"
 
+#include "colex/core/background.hpp"
 #include "colex/utils/image.hpp"
 
 #include <fmt/format.h>
@@ -23,6 +24,14 @@ std::string extension_for(FrameFormat format) {
             return ".png";
     }
     throw ExtractionError("unsupported frame format");
+}
+
+void validate_options(const ExtractionOptions& options) {
+    if (options.background_tolerance < 0 || options.background_tolerance > 255) {
+        throw ExtractionError(fmt::format(
+            "background tolerance must be between 0 and 255, got {}",
+            options.background_tolerance));
+    }
 }
 
 void prepare_output_directory(const std::filesystem::path& output_directory) {
@@ -60,8 +69,13 @@ bool can_extract(const CellRect& cell, ImageDimensions dimensions, const std::st
 
 void write_frame(const cv::Mat& image, const CellRect& cell, int index, int row, int column,
                  const std::filesystem::path& output_directory, const ImageExtractor& extractor,
-                 ExtractionResult& result) {
-    const cv::Mat crop = image(cv::Rect(cell.x, cell.y, cell.width, cell.height)).clone();
+                 const ExtractionOptions& options, ExtractionResult& result) {
+    cv::Mat crop = image(cv::Rect(cell.x, cell.y, cell.width, cell.height)).clone();
+    if (options.remove_background) {
+        BackgroundRemovalOptions background_options;
+        background_options.tolerance = options.background_tolerance;
+        crop = remove_background(crop, background_options);
+    }
     const std::filesystem::path file = output_directory / extractor.filename_for(index);
     try {
         utils::save_image(file, crop);
@@ -89,6 +103,7 @@ ExtractionResult ImageExtractor::extract(const cv::Mat& image,
                                          const Sequence& sequence,
                                          const std::filesystem::path& output_directory) const {
     utils::validate_image(image, "source image");
+    validate_options(options_);
     prepare_output_directory(output_directory);
 
     ExtractionResult result;
@@ -103,7 +118,7 @@ ExtractionResult ImageExtractor::extract(const cv::Mat& image,
             continue;
         }
         write_frame(image, entry.cell, next_index++, entry.row, entry.column, output_directory,
-                    *this, result);
+                    *this, options_, result);
     }
 
     return result;
@@ -114,6 +129,7 @@ ExtractionResult ImageExtractor::extract_frames(
     const std::vector<FrameCrop>& frames,
     const std::filesystem::path& output_directory) const {
     utils::validate_image(image, "source image");
+    validate_options(options_);
     prepare_output_directory(output_directory);
 
     ExtractionResult result;
@@ -126,7 +142,7 @@ ExtractionResult ImageExtractor::extract_frames(
             continue;
         }
         write_frame(image, frame.cell, frame.index, frame.row, frame.column, output_directory,
-                    *this, result);
+                    *this, options_, result);
     }
 
     return result;

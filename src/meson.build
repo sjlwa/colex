@@ -5,6 +5,7 @@ colex_core_sources = files(
   'core/detector.cpp',
   'core/line_detector.cpp',
   'core/projection_detector.cpp',
+  'core/background.cpp',
   'core/extractor.cpp',
   'core/sequence.cpp',
   'core/order.cpp',
