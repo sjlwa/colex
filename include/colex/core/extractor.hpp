@@ -24,6 +24,13 @@ struct ExtractionOptions {
     std::string extension = ".png";
 };
 
+struct FrameCrop {
+    int index = 0;
+    int row = 0;
+    int column = 0;
+    CellRect cell;
+};
+
 struct ExtractedFrame {
     int index = 0;
     int row = 0;
@@ -46,6 +53,11 @@ public:
     [[nodiscard]] ExtractionResult extract(const cv::Mat& image,
                                            const Sequence& sequence,
                                            const std::filesystem::path& output_directory) const;
+
+    [[nodiscard]] ExtractionResult extract_frames(
+        const cv::Mat& image,
+        const std::vector<FrameCrop>& frames,
+        const std::filesystem::path& output_directory) const;
 
 private:
     ExtractionOptions options_;

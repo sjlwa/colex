@@ -10,8 +10,59 @@
 #include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace colex {
+namespace {
+
+void prepare_output_directory(const std::filesystem::path& output_directory) {
+    if (output_directory.empty()) {
+        throw ExtractionError("output directory must not be empty");
+    }
+
+    std::error_code error;
+    std::filesystem::create_directories(output_directory, error);
+    if (error) {
+        throw ExtractionError(fmt::format("failed to create output directory '{}': {}",
+                                          output_directory.string(), error.message()));
+    }
+    if (!std::filesystem::is_directory(output_directory)) {
+        throw ExtractionError(
+            fmt::format("output path '{}' is not a directory", output_directory.string()));
+    }
+}
+
+bool can_extract(const CellRect& cell, ImageDimensions dimensions, const std::string& label,
+                 std::vector<std::string>& warnings) {
+    if (cell.empty()) {
+        warnings.push_back(fmt::format("skipping {} with invalid dimensions", label));
+        return false;
+    }
+    if (cell.x < 0 || cell.y < 0 || cell.right() > dimensions.width ||
+        cell.bottom() > dimensions.height) {
+        warnings.push_back(fmt::format(
+            "skipping {}: rectangle ({}, {}, {}x{}) exceeds image bounds {}x{}", label, cell.x,
+            cell.y, cell.width, cell.height, dimensions.width, dimensions.height));
+        return false;
+    }
+    return true;
+}
+
+void write_frame(const cv::Mat& image, const CellRect& cell, int index, int row, int column,
+                 const std::filesystem::path& output_directory, const ImageExtractor& extractor,
+                 ExtractionResult& result) {
+    const cv::Mat crop = image(cv::Rect(cell.x, cell.y, cell.width, cell.height)).clone();
+    const std::filesystem::path file = output_directory / extractor.filename_for(index);
+    try {
+        utils::save_image(file, crop);
+    } catch (const utils::ImageError& error_message) {
+        throw ExtractionError(fmt::format("failed to write frame {} '{}': {}", index, file.string(),
+                                          error_message.what()));
+    }
+    result.frames.push_back({index, row, column, cell, file});
+}
+
+}  // namespace
 
 ImageExtractor::ImageExtractor(ExtractionOptions options) : options_(std::move(options)) {}
 
@@ -28,20 +79,7 @@ ExtractionResult ImageExtractor::extract(const cv::Mat& image,
                                          const Sequence& sequence,
                                          const std::filesystem::path& output_directory) const {
     utils::validate_image(image, "source image");
-    if (output_directory.empty()) {
-        throw ExtractionError("output directory must not be empty");
-    }
-
-    std::error_code error;
-    std::filesystem::create_directories(output_directory, error);
-    if (error) {
-        throw ExtractionError(fmt::format("failed to create output directory '{}': {}",
-                                          output_directory.string(), error.message()));
-    }
-    if (!std::filesystem::is_directory(output_directory)) {
-        throw ExtractionError(
-            fmt::format("output path '{}' is not a directory", output_directory.string()));
-    }
+    prepare_output_directory(output_directory);
 
     ExtractionResult result;
     result.frames.reserve(sequence.entries.size());
@@ -50,30 +88,35 @@ ExtractionResult ImageExtractor::extract(const cv::Mat& image,
     int next_index = options_.start_index;
     for (std::size_t i = 0; i < sequence.entries.size(); ++i) {
         const SequencedCell& entry = sequence.entries[i];
-        const CellRect& cell = entry.cell;
-        if (cell.empty()) {
-            result.warnings.push_back(
-                fmt::format("skipping cell {} with invalid dimensions", i));
+        const std::string label = fmt::format("cell {}", i);
+        if (!can_extract(entry.cell, dimensions, label, result.warnings)) {
             continue;
         }
-        if (cell.x < 0 || cell.y < 0 || cell.right() > dimensions.width ||
-            cell.bottom() > dimensions.height) {
-            result.warnings.push_back(fmt::format(
-                "skipping cell {}: rectangle ({}, {}, {}x{}) exceeds image bounds {}x{}", i, cell.x,
-                cell.y, cell.width, cell.height, dimensions.width, dimensions.height));
-            continue;
-        }
+        write_frame(image, entry.cell, next_index++, entry.row, entry.column, output_directory,
+                    *this, result);
+    }
 
-        const cv::Mat crop = image(cv::Rect(cell.x, cell.y, cell.width, cell.height)).clone();
-        const int index = next_index++;
-        const std::filesystem::path file = output_directory / filename_for(index);
-        try {
-            utils::save_image(file, crop);
-        } catch (const utils::ImageError& error_message) {
-            throw ExtractionError(fmt::format("failed to write frame {} '{}': {}", index,
-                                              file.string(), error_message.what()));
+    return result;
+}
+
+ExtractionResult ImageExtractor::extract_frames(
+    const cv::Mat& image,
+    const std::vector<FrameCrop>& frames,
+    const std::filesystem::path& output_directory) const {
+    utils::validate_image(image, "source image");
+    prepare_output_directory(output_directory);
+
+    ExtractionResult result;
+    result.frames.reserve(frames.size());
+    const ImageDimensions dimensions = utils::dimensions_of(image);
+
+    for (const FrameCrop& frame : frames) {
+        const std::string label = fmt::format("frame {}", frame.index);
+        if (!can_extract(frame.cell, dimensions, label, result.warnings)) {
+            continue;
         }
-        result.frames.push_back({index, entry.row, entry.column, cell, file});
+        write_frame(image, frame.cell, frame.index, frame.row, frame.column, output_directory,
+                    *this, result);
     }
 
     return result;

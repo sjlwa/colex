@@ -1,5 +1,10 @@
 #pragma once
 
+#include "colex/core/detector.hpp"
+#include "colex/core/extractor.hpp"
+#include "colex/core/order.hpp"
+#include "colex/core/types.hpp"
+
 #include <filesystem>
 #include <stdexcept>
 #include <string>
@@ -18,5 +23,31 @@ public:
 };
 
 [[nodiscard]] std::vector<InputSpec> parse_input_arguments(const std::vector<std::string>& raw);
+
+struct DetectedSource {
+    InputSpec input;
+    ImageDimensions image_size;
+    DetectionResult detection;
+    Sequence sequence;
+    std::vector<std::string> warnings;
+};
+
+class SourceError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
+[[nodiscard]] std::vector<DetectedSource> detect_sources(
+    const std::vector<InputSpec>& inputs, const DetectionOptions& options = {});
+
+[[nodiscard]] ExtractionResult extract_sources(
+    const std::vector<DetectedSource>& sources,
+    const GlobalSequence& global,
+    const ExtractionOptions& extraction_options,
+    const std::filesystem::path& output_directory);
+
+[[nodiscard]] std::vector<std::string> validate_global_sequence(
+    const GlobalSequence& global,
+    const std::vector<DetectedSource>& sources);
 
 }  // namespace colex
