@@ -15,6 +15,16 @@
 namespace colex {
 namespace {
 
+std::string extension_for(FrameFormat format) {
+    switch (format) {
+        case FrameFormat::webp:
+            return ".webp";
+        case FrameFormat::png:
+            return ".png";
+    }
+    throw ExtractionError("unsupported frame format");
+}
+
 void prepare_output_directory(const std::filesystem::path& output_directory) {
     if (output_directory.empty()) {
         throw ExtractionError("output directory must not be empty");
@@ -72,7 +82,7 @@ std::filesystem::path ImageExtractor::filename_for(int index) const {
     }
     return std::filesystem::path(
         fmt::format("{}_{:0{}d}{}", options_.prefix, index, options_.index_width,
-                    options_.extension));
+                    extension_for(options_.format)));
 }
 
 ExtractionResult ImageExtractor::extract(const cv::Mat& image,

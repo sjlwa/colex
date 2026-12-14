@@ -17,11 +17,16 @@ public:
     explicit ExtractionError(const std::string& message) : std::runtime_error(message) {}
 };
 
+enum class FrameFormat {
+    webp,
+    png,
+};
+
 struct ExtractionOptions {
     std::string prefix = "frame";
     int start_index = 1;
     int index_width = 4;
-    std::string extension = ".png";
+    FrameFormat format = FrameFormat::webp;
 };
 
 struct FrameCrop {

@@ -62,6 +62,7 @@ int run(int argc, char** argv) {
 
     std::vector<std::string> extract_raw_inputs;
     ExtractOptions extract_options;
+    std::string extract_format = "webp";
     auto* extract = app.add_subcommand("extract", "Detect the grid and extract every cell");
     extract
         ->add_option("--input", extract_raw_inputs,
@@ -71,6 +72,10 @@ int run(int argc, char** argv) {
         ->expected(-1);
     extract->add_option("--output", extract_options.output, "Output directory for extracted frames")
         ->required();
+    extract->add_option("--format", extract_format,
+                        "Output frame format: webp (lossless, default) or png")
+        ->default_val("webp")
+        ->check(CLI::IsMember({"webp", "png"}));
     extract->add_option("--order-expr", extract_options.order_expression,
                         "S-expression frame order, e.g. '(concat (interleave a b) c)'");
 
@@ -111,6 +116,8 @@ int run(int argc, char** argv) {
         return run_detect(detect_options);
     }
     if (app.got_subcommand(extract)) {
+        extract_options.format =
+            extract_format == "png" ? FrameFormat::png : FrameFormat::webp;
         if (!prepare_inputs(extract_raw_inputs, extract_options.inputs)) {
             return 1;
         }

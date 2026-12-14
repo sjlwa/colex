@@ -122,7 +122,7 @@ TEST_CASE("detect_sources detects each collage and preserves input order", "[sou
     for (std::size_t i = 0; i < extracted.frames.size(); ++i) {
         REQUIRE(extracted.frames[i].index == static_cast<int>(i) + 1);
         REQUIRE(extracted.frames[i].file.filename().string() ==
-                fmt::format("frame_{:04d}.png", static_cast<int>(i) + 1));
+                fmt::format("frame_{:04d}.webp", static_cast<int>(i) + 1));
         REQUIRE(std::filesystem::exists(extracted.frames[i].file));
     }
 

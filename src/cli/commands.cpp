@@ -134,8 +134,10 @@ int run_extract(const ExtractOptions& options) {
         }
         spdlog::info("using order expression: {}", expression.to_string());
 
+        ExtractionOptions extraction_options;
+        extraction_options.format = options.format;
         const ExtractionResult result =
-            extract_sources(sources, global, ExtractionOptions{}, options.output);
+            extract_sources(sources, global, extraction_options, options.output);
         for (const std::string& warning : result.warnings) {
             spdlog::warn("{}", warning);
         }

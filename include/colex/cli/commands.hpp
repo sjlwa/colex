@@ -17,6 +17,7 @@ struct ExtractOptions {
     std::vector<colex::InputSpec> inputs;
     std::string order_expression;
     std::filesystem::path output;
+    colex::FrameFormat format = colex::FrameFormat::webp;
 };
 
 struct VideoOptions {

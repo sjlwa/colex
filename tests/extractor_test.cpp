@@ -63,7 +63,7 @@ colex::Sequence single_cell_sequence(int width = 20, int height = 20) {
 
 }  // namespace
 
-TEST_CASE("extractor writes deterministic PNG frames matching the sequence", "[extractor]") {
+TEST_CASE("extractor writes deterministic WebP frames matching the sequence", "[extractor]") {
     TempDir dir;
     const auto collage_path = prepare_collage(dir, test_helpers::CollageSpec{});
     const cv::Mat image = colex::utils::load_image(collage_path);
@@ -86,7 +86,7 @@ TEST_CASE("extractor writes deterministic PNG frames matching the sequence", "[e
         REQUIRE(frame.column == entry.column);
         REQUIRE(frame.cell == entry.cell);
         REQUIRE(frame.file.filename().string() ==
-                fmt::format("frame_{:04d}.png", static_cast<int>(i) + 1));
+                fmt::format("frame_{:04d}.webp", static_cast<int>(i) + 1));
         REQUIRE(std::filesystem::exists(frame.file));
 
         const cv::Mat extracted = colex::utils::load_image(frame.file);
@@ -126,16 +126,16 @@ TEST_CASE("extractor follows the provided sequence order", "[extractor]") {
 
 TEST_CASE("extractor builds deterministic frame filenames", "[extractor]") {
     const colex::ImageExtractor default_extractor;
-    REQUIRE(default_extractor.filename_for(1).string() == "frame_0001.png");
-    REQUIRE(default_extractor.filename_for(12345).string() == "frame_12345.png");
+    REQUIRE(default_extractor.filename_for(1).string() == "frame_0001.webp");
+    REQUIRE(default_extractor.filename_for(12345).string() == "frame_12345.webp");
 
     colex::ExtractionOptions options;
     options.prefix = "img";
     options.start_index = 10;
     options.index_width = 3;
-    options.extension = ".jpg";
+    options.format = colex::FrameFormat::png;
     const colex::ImageExtractor custom(options);
-    REQUIRE(custom.filename_for(7).string() == "img_007.jpg");
+    REQUIRE(custom.filename_for(7).string() == "img_007.png");
     REQUIRE_THROWS_AS(custom.filename_for(-1), colex::ExtractionError);
 }
 
@@ -153,7 +153,7 @@ TEST_CASE("extractor honours start index", "[extractor]") {
 
     REQUIRE_FALSE(result.frames.empty());
     REQUIRE(result.frames.front().index == 10);
-    REQUIRE(result.frames.front().file.filename().string() == "frame_0010.png");
+    REQUIRE(result.frames.front().file.filename().string() == "frame_0010.webp");
 }
 
 TEST_CASE("extractor supports JPEG input and PNG output", "[extractor]") {
@@ -165,8 +165,10 @@ TEST_CASE("extractor supports JPEG input and PNG output", "[extractor]") {
     REQUIRE(detection.columns == 3);
 
     const colex::Sequence sequence = reading_order(detection);
+    colex::ExtractionOptions options;
+    options.format = colex::FrameFormat::png;
     const colex::ExtractionResult result =
-        colex::ImageExtractor{}.extract(image, sequence, dir.path() / "frames");
+        colex::ImageExtractor(options).extract(image, sequence, dir.path() / "frames");
     REQUIRE(result.frames.size() == 6);
     for (const colex::ExtractedFrame& frame : result.frames) {
         REQUIRE(frame.file.extension() == ".png");
