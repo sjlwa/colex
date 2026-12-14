@@ -5,6 +5,7 @@ unit_tests = executable(
   files(
     'image_test.cpp',
     'types_test.cpp',
+    'detector_test.cpp',
   ),
   include_directories : colex_include,
   dependencies : [colex_dep, catch2_dep],

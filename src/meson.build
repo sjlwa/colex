@@ -1,6 +1,10 @@
 colex_core_sources = files(
   'utils/logging.cpp',
   'utils/image.cpp',
+  'core/grid_utils.cpp',
+  'core/detector.cpp',
+  'core/line_detector.cpp',
+  'core/projection_detector.cpp',
 )
 
 colex_core_deps = [
