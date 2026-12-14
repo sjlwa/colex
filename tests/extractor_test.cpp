@@ -1,5 +1,6 @@
 #include "colex/core/detector.hpp"
 #include "colex/core/extractor.hpp"
+#include "colex/core/sequence.hpp"
 #include "colex/utils/image.hpp"
 
 #include "helpers/collage.hpp"
@@ -48,36 +49,79 @@ std::filesystem::path prepare_collage(const TempDir& dir,
     return path;
 }
 
+colex::Sequence reading_order(const colex::DetectionResult& detection) {
+    return colex::SequenceManager{}.sequence(detection.cells);
+}
+
+colex::Sequence single_cell_sequence(int width = 20, int height = 20) {
+    colex::Sequence sequence;
+    sequence.rows = 1;
+    sequence.columns = 1;
+    sequence.entries.push_back({{0, 0, width, height}, 0, 0, 1});
+    return sequence;
+}
+
 }  // namespace
 
-TEST_CASE("extractor writes deterministic PNG frames matching detected cells", "[extractor]") {
+TEST_CASE("extractor writes deterministic PNG frames matching the sequence", "[extractor]") {
     TempDir dir;
     const auto collage_path = prepare_collage(dir, test_helpers::CollageSpec{});
     const cv::Mat image = colex::utils::load_image(collage_path);
     const colex::DetectionResult detection = colex::detect_grid(image);
     REQUIRE(detection.cell_count() == 6);
 
+    const colex::Sequence sequence = reading_order(detection);
     const auto output_dir = dir.path() / "frames";
     const colex::ImageExtractor extractor;
-    const colex::ExtractionResult result = extractor.extract(image, detection, output_dir);
+    const colex::ExtractionResult result = extractor.extract(image, sequence, output_dir);
 
     REQUIRE(result.warnings.empty());
-    REQUIRE(result.frames.size() == detection.cells.size());
+    REQUIRE(result.frames.size() == sequence.entries.size());
     for (std::size_t i = 0; i < result.frames.size(); ++i) {
         const colex::ExtractedFrame& frame = result.frames[i];
+        const colex::SequencedCell& entry = sequence.entries[i];
+
         REQUIRE(frame.index == static_cast<int>(i) + 1);
-        REQUIRE(frame.cell == detection.cells[i]);
+        REQUIRE(frame.row == entry.row);
+        REQUIRE(frame.column == entry.column);
+        REQUIRE(frame.cell == entry.cell);
         REQUIRE(frame.file.filename().string() ==
                 fmt::format("frame_{:04d}.png", static_cast<int>(i) + 1));
         REQUIRE(std::filesystem::exists(frame.file));
 
         const cv::Mat extracted = colex::utils::load_image(frame.file);
-        const cv::Rect rect(frame.cell.x, frame.cell.y, frame.cell.width, frame.cell.height);
+        const cv::Rect rect(entry.cell.x, entry.cell.y, entry.cell.width, entry.cell.height);
         const cv::Mat expected = image(rect);
         REQUIRE(extracted.size() == expected.size());
         REQUIRE(extracted.type() == expected.type());
         REQUIRE(cv::norm(extracted, expected, cv::NORM_INF) == 0.0);
     }
+
+    REQUIRE(result.frames.front().row == 0);
+    REQUIRE(result.frames.front().column == 0);
+}
+
+TEST_CASE("extractor follows the provided sequence order", "[extractor]") {
+    TempDir dir;
+    cv::Mat image(100, 100, CV_8UC3, cv::Scalar(0, 0, 0));
+    image(cv::Rect(10, 10, 20, 20)).setTo(cv::Scalar(0, 0, 255));
+    image(cv::Rect(60, 10, 20, 20)).setTo(cv::Scalar(0, 255, 0));
+
+    colex::Sequence sequence;
+    sequence.rows = 1;
+    sequence.columns = 2;
+    sequence.entries.push_back({{60, 10, 20, 20}, 0, 1, 1});
+    sequence.entries.push_back({{10, 10, 20, 20}, 0, 0, 2});
+
+    const colex::ExtractionResult result =
+        colex::ImageExtractor{}.extract(image, sequence, dir.path() / "frames");
+    REQUIRE(result.frames.size() == 2);
+    REQUIRE(result.frames.front().column == 1);
+
+    const cv::Mat first = colex::utils::load_image(result.frames.front().file);
+    REQUIRE(first.at<cv::Vec3b>(0, 0)[0] == 0);
+    REQUIRE(first.at<cv::Vec3b>(0, 0)[1] == 255);
+    REQUIRE(first.at<cv::Vec3b>(0, 0)[2] == 0);
 }
 
 TEST_CASE("extractor builds deterministic frame filenames", "[extractor]") {
@@ -100,11 +144,12 @@ TEST_CASE("extractor honours start index", "[extractor]") {
     const auto collage_path = prepare_collage(dir, test_helpers::CollageSpec{});
     const cv::Mat image = colex::utils::load_image(collage_path);
     const colex::DetectionResult detection = colex::detect_grid(image);
+    const colex::Sequence sequence = reading_order(detection);
 
     colex::ExtractionOptions options;
     options.start_index = 10;
     const colex::ExtractionResult result =
-        colex::ImageExtractor(options).extract(image, detection, dir.path() / "frames");
+        colex::ImageExtractor(options).extract(image, sequence, dir.path() / "frames");
 
     REQUIRE_FALSE(result.frames.empty());
     REQUIRE(result.frames.front().index == 10);
@@ -119,8 +164,9 @@ TEST_CASE("extractor supports JPEG input and PNG output", "[extractor]") {
     REQUIRE(detection.rows == 2);
     REQUIRE(detection.columns == 3);
 
+    const colex::Sequence sequence = reading_order(detection);
     const colex::ExtractionResult result =
-        colex::ImageExtractor{}.extract(image, detection, dir.path() / "frames");
+        colex::ImageExtractor{}.extract(image, sequence, dir.path() / "frames");
     REQUIRE(result.frames.size() == 6);
     for (const colex::ExtractedFrame& frame : result.frames) {
         REQUIRE(frame.file.extension() == ".png");
@@ -134,51 +180,44 @@ TEST_CASE("extractor skips invalid cells with warnings", "[extractor]") {
     TempDir dir;
     const cv::Mat image(50, 50, CV_8UC3, cv::Scalar(10, 20, 30));
 
-    colex::DetectionResult detection;
-    detection.image_size = {50, 50};
-    detection.rows = 1;
-    detection.columns = 3;
-    detection.confidence = 0.9;
-    detection.cells.push_back({0, 0, 20, 20});
-    detection.cells.push_back({40, 40, 20, 20});
-    detection.cells.push_back({0, 0, 0, 10});
+    colex::Sequence sequence;
+    sequence.rows = 1;
+    sequence.columns = 3;
+    sequence.entries.push_back({{0, 0, 20, 20}, 0, 0, 1});
+    sequence.entries.push_back({{40, 40, 20, 20}, 0, 1, 2});
+    sequence.entries.push_back({{0, 0, 0, 10}, 0, 2, 3});
 
     const colex::ExtractionResult result =
-        colex::ImageExtractor{}.extract(image, detection, dir.path() / "frames");
+        colex::ImageExtractor{}.extract(image, sequence, dir.path() / "frames");
     REQUIRE(result.frames.size() == 1);
     REQUIRE(result.warnings.size() == 2);
     REQUIRE(result.frames.front().index == 1);
+    REQUIRE(result.frames.front().row == 0);
+    REQUIRE(result.frames.front().column == 0);
     REQUIRE(std::filesystem::exists(result.frames.front().file));
 }
 
 TEST_CASE("extractor reports output directory failures", "[extractor]") {
     TempDir dir;
     const cv::Mat image(50, 50, CV_8UC3, cv::Scalar(10, 20, 30));
-
-    colex::DetectionResult detection;
-    detection.cells.push_back({0, 0, 20, 20});
+    const colex::Sequence sequence = single_cell_sequence();
 
     const auto blocker = dir.path() / "blocker";
     {
         std::ofstream out(blocker);
         out << "x";
     }
-    REQUIRE_THROWS_AS(
-        colex::ImageExtractor{}.extract(image, detection, blocker),
-        colex::ExtractionError);
-    REQUIRE_THROWS_AS(
-        colex::ImageExtractor{}.extract(image, detection, std::filesystem::path{}),
-        colex::ExtractionError);
+    REQUIRE_THROWS_AS(colex::ImageExtractor{}.extract(image, sequence, blocker),
+                      colex::ExtractionError);
+    REQUIRE_THROWS_AS(colex::ImageExtractor{}.extract(image, sequence, std::filesystem::path{}),
+                      colex::ExtractionError);
 }
 
 TEST_CASE("extractor rejects invalid source image", "[extractor]") {
     TempDir dir;
     const cv::Mat empty;
+    const colex::Sequence sequence = single_cell_sequence(10, 10);
 
-    colex::DetectionResult detection;
-    detection.cells.push_back({0, 0, 10, 10});
-
-    REQUIRE_THROWS_AS(
-        colex::ImageExtractor{}.extract(empty, detection, dir.path() / "frames"),
-        colex::utils::ImageError);
+    REQUIRE_THROWS_AS(colex::ImageExtractor{}.extract(empty, sequence, dir.path() / "frames"),
+                      colex::utils::ImageError);
 }

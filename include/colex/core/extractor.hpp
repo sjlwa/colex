@@ -1,5 +1,6 @@
 #pragma once
 
+#include "colex/core/sequence.hpp"
 #include "colex/core/types.hpp"
 
 #include <opencv2/core.hpp>
@@ -25,6 +26,8 @@ struct ExtractionOptions {
 
 struct ExtractedFrame {
     int index = 0;
+    int row = 0;
+    int column = 0;
     CellRect cell;
     std::filesystem::path file;
 };
@@ -41,7 +44,7 @@ public:
     [[nodiscard]] std::filesystem::path filename_for(int index) const;
 
     [[nodiscard]] ExtractionResult extract(const cv::Mat& image,
-                                           const DetectionResult& detection,
+                                           const Sequence& sequence,
                                            const std::filesystem::path& output_directory) const;
 
 private:

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "colex/core/sequence.hpp"
 #include "colex/core/types.hpp"
 
 #include <opencv2/core.hpp>
@@ -43,6 +44,8 @@ public:
 [[nodiscard]] std::vector<std::string> validate_detection(const DetectionResult& result,
                                                           const DetectionOptions& options = {});
 
-[[nodiscard]] cv::Mat render_preview(const cv::Mat& image, const DetectionResult& result);
+[[nodiscard]] cv::Mat render_preview(const cv::Mat& image,
+                                     const DetectionResult& result,
+                                     const Sequence& sequence);
 
 }  // namespace colex

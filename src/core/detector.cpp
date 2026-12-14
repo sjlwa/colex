@@ -54,17 +54,19 @@ std::vector<std::string> validate_detection(const DetectionResult& result,
     return detail::compute_warnings(result, options);
 }
 
-cv::Mat render_preview(const cv::Mat& image, const DetectionResult& result) {
+cv::Mat render_preview(const cv::Mat& image,
+                       const DetectionResult& result,
+                       const Sequence& sequence) {
     cv::Mat preview = utils::normalize_image(image).clone();
 
     const cv::Scalar green(0, 200, 0);
     const cv::Scalar black(0, 0, 0);
 
-    for (std::size_t i = 0; i < result.cells.size(); ++i) {
-        const CellRect& cell = result.cells[i];
+    for (const SequencedCell& entry : sequence.entries) {
+        const CellRect& cell = entry.cell;
         cv::rectangle(preview, cv::Rect(cell.x, cell.y, cell.width, cell.height), green, 2);
 
-        const std::string label = std::to_string(i + 1);
+        const std::string label = std::to_string(entry.index);
         const cv::Point origin(cell.x + 4, cell.y + 18);
         cv::putText(preview, label, origin, cv::FONT_HERSHEY_SIMPLEX, 0.5, black, 2, cv::LINE_AA);
         cv::putText(preview, label, origin, cv::FONT_HERSHEY_SIMPLEX, 0.5, green, 1, cv::LINE_AA);

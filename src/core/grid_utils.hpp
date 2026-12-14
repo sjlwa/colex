@@ -34,8 +34,6 @@ using Band = std::pair<int, int>;
                                                         int height,
                                                         int min_size);
 
-void sort_reading_order(std::vector<CellRect>& cells);
-
 [[nodiscard]] std::pair<int, int> infer_grid_shape(const std::vector<CellRect>& cells);
 
 [[nodiscard]] std::vector<std::string> compute_warnings(const DetectionResult& result,

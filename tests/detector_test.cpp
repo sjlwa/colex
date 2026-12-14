@@ -1,4 +1,5 @@
 #include "colex/core/detector.hpp"
+#include "colex/core/sequence.hpp"
 
 #include "helpers/collage.hpp"
 
@@ -85,7 +86,8 @@ TEST_CASE("detectors handle single row and single column grids", "[detector]") {
 TEST_CASE("render_preview draws detected cells", "[detector][preview]") {
     const cv::Mat collage = make_collage(CollageSpec{});
     const colex::DetectionResult result = colex::detect_grid(collage);
-    const cv::Mat preview = colex::render_preview(collage, result);
+    const colex::Sequence sequence = colex::SequenceManager{}.sequence(result.cells);
+    const cv::Mat preview = colex::render_preview(collage, result, sequence);
 
     REQUIRE(preview.size() == collage.size());
     REQUIRE(preview.type() == CV_8UC3);

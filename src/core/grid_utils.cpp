@@ -10,7 +10,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -203,39 +205,6 @@ std::vector<CellRect> cells_between_bands(const std::vector<Band>& xbands,
     return cells;
 }
 
-void sort_reading_order(std::vector<CellRect>& cells) {
-    if (cells.empty()) {
-        return;
-    }
-
-    std::vector<int> heights;
-    heights.reserve(cells.size());
-    for (const auto& cell : cells) {
-        heights.push_back(cell.height);
-    }
-    const int tolerance = std::max(2, static_cast<int>(median_of(heights) * 0.5));
-
-    std::sort(cells.begin(), cells.end(), [](const CellRect& left, const CellRect& right) {
-        if (left.y != right.y) {
-            return left.y < right.y;
-        }
-        return left.x < right.x;
-    });
-
-    std::size_t start = 0;
-    while (start < cells.size()) {
-        const int row_y = cells[start].y;
-        std::size_t end = start + 1;
-        while (end < cells.size() && std::abs(cells[end].y - row_y) <= tolerance) {
-            ++end;
-        }
-        std::sort(cells.begin() + static_cast<std::ptrdiff_t>(start),
-                  cells.begin() + static_cast<std::ptrdiff_t>(end),
-                  [](const CellRect& left, const CellRect& right) { return left.x < right.x; });
-        start = end;
-    }
-}
-
 std::pair<int, int> infer_grid_shape(const std::vector<CellRect>& cells) {
     if (cells.empty()) {
         return {0, 0};
@@ -358,28 +327,23 @@ DetectionResult finalize_detection(std::vector<CellRect> cells,
         filtered.resize(static_cast<std::size_t>(options.max_cells));
     }
 
-    std::sort(filtered.begin(), filtered.end(), [](const CellRect& left, const CellRect& right) {
-        if (left.y != right.y) {
-            return left.y < right.y;
+    std::vector<CellRect> deduplicated;
+    deduplicated.reserve(filtered.size());
+    std::set<std::tuple<int, int, int, int>> seen;
+    for (const CellRect& cell : filtered) {
+        const auto key = std::make_tuple(cell.x, cell.y, cell.width, cell.height);
+        if (seen.insert(key).second) {
+            deduplicated.push_back(cell);
         }
-        if (left.x != right.x) {
-            return left.x < right.x;
-        }
-        if (left.width != right.width) {
-            return left.width < right.width;
-        }
-        return left.height < right.height;
-    });
-    filtered.erase(std::unique(filtered.begin(), filtered.end()), filtered.end());
+    }
 
-    if (filtered.empty()) {
+    if (deduplicated.empty()) {
         result.confidence = 0.0;
         result.warnings = compute_warnings(result, options);
         return result;
     }
 
-    result.cells = std::move(filtered);
-    sort_reading_order(result.cells);
+    result.cells = std::move(deduplicated);
 
     const auto [rows, columns] = infer_grid_shape(result.cells);
     result.rows = rows;

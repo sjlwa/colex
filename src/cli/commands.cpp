@@ -2,6 +2,7 @@
 
 #include "colex/core/detector.hpp"
 #include "colex/core/extractor.hpp"
+#include "colex/core/sequence.hpp"
 #include "colex/utils/image.hpp"
 
 #include <spdlog/spdlog.h>
@@ -15,12 +16,16 @@ int run_detect(const DetectOptions& options) {
         const cv::Mat image = utils::load_image(options.input);
         const DetectionOptions detection_options;
         const DetectionResult result = detect_grid(image, detection_options);
+        const Sequence sequence = SequenceManager{}.sequence(result.cells);
 
-        utils::save_image(options.output, render_preview(image, result));
+        utils::save_image(options.output, render_preview(image, result, sequence));
 
         spdlog::info("detected {}x{} grid with {} cell(s), confidence {:.2f}", result.rows,
                      result.columns, result.cell_count(), result.confidence);
         for (const auto& warning : result.warnings) {
+            spdlog::warn("{}", warning);
+        }
+        for (const auto& warning : validate_sequence(sequence, result.image_size)) {
             spdlog::warn("{}", warning);
         }
 
@@ -46,8 +51,12 @@ int run_extract(const ExtractOptions& options) {
         const cv::Mat image = utils::load_image(options.input);
         const DetectionOptions detection_options;
         const DetectionResult detection = detect_grid(image, detection_options);
+        const Sequence sequence = SequenceManager{}.sequence(detection.cells);
 
         for (const auto& warning : detection.warnings) {
+            spdlog::warn("{}", warning);
+        }
+        for (const auto& warning : validate_sequence(sequence, detection.image_size)) {
             spdlog::warn("{}", warning);
         }
 
@@ -64,7 +73,7 @@ int run_extract(const ExtractOptions& options) {
         }
 
         const ExtractionResult result =
-            ImageExtractor{}.extract(image, detection, options.output);
+            ImageExtractor{}.extract(image, sequence, options.output);
         for (const auto& warning : result.warnings) {
             spdlog::warn("{}", warning);
         }

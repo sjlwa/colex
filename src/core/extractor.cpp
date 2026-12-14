@@ -25,7 +25,7 @@ std::filesystem::path ImageExtractor::filename_for(int index) const {
 }
 
 ExtractionResult ImageExtractor::extract(const cv::Mat& image,
-                                         const DetectionResult& detection,
+                                         const Sequence& sequence,
                                          const std::filesystem::path& output_directory) const {
     utils::validate_image(image, "source image");
     if (output_directory.empty()) {
@@ -44,12 +44,13 @@ ExtractionResult ImageExtractor::extract(const cv::Mat& image,
     }
 
     ExtractionResult result;
-    result.frames.reserve(detection.cells.size());
+    result.frames.reserve(sequence.entries.size());
     const ImageDimensions dimensions = utils::dimensions_of(image);
 
     int next_index = options_.start_index;
-    for (std::size_t i = 0; i < detection.cells.size(); ++i) {
-        const CellRect& cell = detection.cells[i];
+    for (std::size_t i = 0; i < sequence.entries.size(); ++i) {
+        const SequencedCell& entry = sequence.entries[i];
+        const CellRect& cell = entry.cell;
         if (cell.empty()) {
             result.warnings.push_back(
                 fmt::format("skipping cell {} with invalid dimensions", i));
@@ -72,7 +73,7 @@ ExtractionResult ImageExtractor::extract(const cv::Mat& image,
             throw ExtractionError(fmt::format("failed to write frame {} '{}': {}", index,
                                               file.string(), error_message.what()));
         }
-        result.frames.push_back({index, cell, file});
+        result.frames.push_back({index, entry.row, entry.column, cell, file});
     }
 
     return result;
