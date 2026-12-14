@@ -1,5 +1,6 @@
 colex_core_sources = files(
   'utils/logging.cpp',
+  'utils/image.cpp',
 )
 
 colex_core_deps = [

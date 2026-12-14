@@ -2,7 +2,10 @@ catch2_dep = dependency('catch2-with-main')
 
 unit_tests = executable(
   'colex_tests',
-  files('smoke_test.cpp'),
+  files(
+    'image_test.cpp',
+    'types_test.cpp',
+  ),
   include_directories : colex_include,
   dependencies : [colex_dep, catch2_dep],
 )
