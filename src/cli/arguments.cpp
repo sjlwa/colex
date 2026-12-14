@@ -5,11 +5,38 @@
 #include <CLI/CLI.hpp>
 #include <spdlog/spdlog.h>
 
+#include <filesystem>
+#include <string>
+#include <system_error>
+#include <vector>
+
 #ifndef COLEX_VERSION
 #define COLEX_VERSION "dev"
 #endif
 
 namespace colex::cli {
+namespace {
+
+bool prepare_inputs(const std::vector<std::string>& raw, std::vector<InputSpec>& inputs) {
+    try {
+        inputs = parse_input_arguments(raw);
+    } catch (const InputSpecError& error) {
+        spdlog::error("invalid --input: {}", error.what());
+        return false;
+    }
+
+    for (const InputSpec& input : inputs) {
+        std::error_code error;
+        if (!std::filesystem::is_regular_file(input.path, error)) {
+            spdlog::error("source '{}': input '{}' is not a readable regular file", input.name,
+                          input.path.string());
+            return false;
+        }
+    }
+    return true;
+}
+
+}  // namespace
 
 int run(int argc, char** argv) {
     CLI::App app{"C++ image grid extractor and video generator", "colex"};
@@ -20,20 +47,28 @@ int run(int argc, char** argv) {
     bool verbose = false;
     app.add_flag("-v,--verbose", verbose, "Enable debug logging");
 
+    std::vector<std::string> detect_raw_inputs;
     DetectOptions detect_options;
     auto* detect = app.add_subcommand("detect", "Detect the grid and write a preview image");
-    detect->add_option("--input", detect_options.input, "Input collage image")
-        ->required()
-        ->check(CLI::ExistingFile);
-    detect->add_option("--output", detect_options.output, "Preview image output path")->required();
+    detect
+        ->add_option("--input", detect_raw_inputs,
+                     "Input collage image; repeat for multiple sources (name=path optional)")
+        ->required();
+    detect->add_option("--output", detect_options.output,
+                       "Preview image path, or directory when using multiple inputs")
+        ->required();
 
+    std::vector<std::string> extract_raw_inputs;
     ExtractOptions extract_options;
     auto* extract = app.add_subcommand("extract", "Detect the grid and extract every cell");
-    extract->add_option("--input", extract_options.input, "Input collage image")
-        ->required()
-        ->check(CLI::ExistingFile);
+    extract
+        ->add_option("--input", extract_raw_inputs,
+                     "Input collage image; repeat for multiple sources (name=path optional)")
+        ->required();
     extract->add_option("--output", extract_options.output, "Output directory for extracted frames")
         ->required();
+    extract->add_option("--order-expr", extract_options.order_expression,
+                        "S-expression frame order, e.g. '(concat (interleave a b) c)'");
 
     VideoOptions video_options;
     auto* video = app.add_subcommand("video", "Generate a video from an existing frame sequence");
@@ -66,9 +101,15 @@ int run(int argc, char** argv) {
     }
 
     if (app.got_subcommand(detect)) {
+        if (!prepare_inputs(detect_raw_inputs, detect_options.inputs)) {
+            return 1;
+        }
         return run_detect(detect_options);
     }
     if (app.got_subcommand(extract)) {
+        if (!prepare_inputs(extract_raw_inputs, extract_options.inputs)) {
+            return 1;
+        }
         return run_extract(extract_options);
     }
     if (app.got_subcommand(video)) {

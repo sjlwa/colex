@@ -104,7 +104,8 @@ std::vector<DetectedSource> detect_sources(const std::vector<InputSpec>& inputs,
         try {
             image = utils::load_image(input.path);
         } catch (const std::exception& error) {
-            throw SourceError(fmt::format("{}: {}", source_label(input), error.what()));
+            throw SourceError(fmt::format("{}: {}", source_label(input), error.what()),
+                              SourceFailure::load_error);
         }
 
         DetectedSource source;
@@ -122,12 +123,15 @@ std::vector<DetectedSource> detect_sources(const std::vector<InputSpec>& inputs,
                                sequence_warnings.end());
 
         if (source.detection.cells.empty()) {
-            throw SourceError(fmt::format("{}: no grid detected", source_label(input)));
+            throw SourceError(fmt::format("{}: no grid detected", source_label(input)),
+                              SourceFailure::no_grid);
         }
         if (source.detection.confidence < options.min_confidence) {
             throw SourceError(fmt::format(
-                "{}: detection confidence {:.2f} is below threshold {:.2f}", source_label(input),
-                source.detection.confidence, options.min_confidence));
+                                  "{}: detection confidence {:.2f} is below threshold {:.2f}",
+                                  source_label(input), source.detection.confidence,
+                                  options.min_confidence),
+                              SourceFailure::low_confidence);
         }
         result.push_back(std::move(source));
     }

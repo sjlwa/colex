@@ -32,9 +32,19 @@ struct DetectedSource {
     std::vector<std::string> warnings;
 };
 
+enum class SourceFailure { load_error, no_grid, low_confidence };
+
 class SourceError : public std::runtime_error {
 public:
-    using std::runtime_error::runtime_error;
+    SourceError(const std::string& message, SourceFailure failure)
+        : std::runtime_error(message), failure_(failure) {}
+
+    [[nodiscard]] SourceFailure failure() const noexcept {
+        return failure_;
+    }
+
+private:
+    SourceFailure failure_ = SourceFailure::load_error;
 };
 
 [[nodiscard]] std::vector<DetectedSource> detect_sources(

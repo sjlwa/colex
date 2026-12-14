@@ -1,16 +1,21 @@
 #pragma once
 
+#include "colex/core/source.hpp"
+
 #include <filesystem>
+#include <string>
+#include <vector>
 
 namespace colex::cli {
 
 struct DetectOptions {
-    std::filesystem::path input;
+    std::vector<colex::InputSpec> inputs;
     std::filesystem::path output;
 };
 
 struct ExtractOptions {
-    std::filesystem::path input;
+    std::vector<colex::InputSpec> inputs;
+    std::string order_expression;
     std::filesystem::path output;
 };
 
