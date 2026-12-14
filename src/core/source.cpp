@@ -73,10 +73,7 @@ std::vector<InputSpec> parse_input_arguments(const std::vector<std::string>& raw
                     fmt::format("input {}: duplicate input name '{}'", index + 1, name));
             }
         } else {
-            std::size_t number = index + 1;
-            do {
-                name = fmt::format("s{}", number++);
-            } while (used_names.contains(name));
+            name = std::to_string(index + 1);
             used_names.insert(name);
         }
 

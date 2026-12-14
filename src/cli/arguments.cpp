@@ -52,8 +52,10 @@ int run(int argc, char** argv) {
     auto* detect = app.add_subcommand("detect", "Detect the grid and write a preview image");
     detect
         ->add_option("--input", detect_raw_inputs,
-                     "Input collage image; repeat for multiple sources (name=path optional)")
-        ->required();
+                     "Input collage image(s); one --input accepts multiple values "
+                     "(name=path optional; bare files are named by position)")
+        ->required()
+        ->expected(-1);
     detect->add_option("--output", detect_options.output,
                        "Preview image path, or directory when using multiple inputs")
         ->required();
@@ -63,8 +65,10 @@ int run(int argc, char** argv) {
     auto* extract = app.add_subcommand("extract", "Detect the grid and extract every cell");
     extract
         ->add_option("--input", extract_raw_inputs,
-                     "Input collage image; repeat for multiple sources (name=path optional)")
-        ->required();
+                     "Input collage image(s); one --input accepts multiple values "
+                     "(name=path optional; bare files are named by position)")
+        ->required()
+        ->expected(-1);
     extract->add_option("--output", extract_options.output, "Output directory for extracted frames")
         ->required();
     extract->add_option("--order-expr", extract_options.order_expression,

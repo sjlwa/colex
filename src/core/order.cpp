@@ -42,6 +42,11 @@ bool is_identifier_start(char value) {
     return std::isalpha(character) != 0 || value == '_';
 }
 
+bool is_source_identifier_start(char value) {
+    const auto character = static_cast<unsigned char>(value);
+    return std::isalnum(character) != 0 || value == '_';
+}
+
 bool is_identifier_char(char value) {
     const auto character = static_cast<unsigned char>(value);
     return std::isalnum(character) != 0 || value == '_' || value == '-';
@@ -110,8 +115,11 @@ private:
         }
     }
 
-    std::string read_identifier(const std::string& expected_message) {
-        if (at_end() || !is_identifier_start(peek())) {
+    std::string read_identifier(const std::string& expected_message,
+                                bool allow_digit_start = false) {
+        const bool valid_start =
+            allow_digit_start ? is_source_identifier_start(peek()) : is_identifier_start(peek());
+        if (at_end() || !valid_start) {
             fail(expected_message);
         }
         std::string identifier;
@@ -134,14 +142,14 @@ private:
             fail("unexpected ')'");
         }
         if (value != '(') {
-            if (!is_identifier_start(value)) {
+            if (!is_source_identifier_start(value)) {
                 fail(fmt::format("unexpected character '{}'", value));
             }
             const std::size_t line = line_;
             const std::size_t column = column_;
             auto node = std::make_shared<detail::OrderNode>();
             node->op = detail::OrderOp::source;
-            node->source = read_identifier("expected source name");
+            node->source = read_identifier("expected source name", true);
             node->line = line;
             node->column = column;
             return node;

@@ -55,6 +55,8 @@ TEST_CASE("order expression parses and renders canonical form", "[order]") {
 TEST_CASE("default order expression concatenates sources", "[order]") {
     REQUIRE(colex::default_order_expression({"s1", "s2", "s3"}).to_string() ==
             "(concat s1 s2 s3)");
+    REQUIRE(colex::default_order_expression({"1", "2", "3"}).to_string() ==
+            "(concat 1 2 3)");
     REQUIRE(colex::default_order_expression({"a"}).to_string() == "(concat a)");
     REQUIRE_THROWS_AS(colex::default_order_expression({}), std::invalid_argument);
 }
@@ -99,6 +101,22 @@ TEST_CASE("interleave round-robins and skips exhausted sources", "[order]") {
     for (std::size_t i = 0; i < global.frames.size(); ++i) {
         REQUIRE(global.frames[i].index == static_cast<int>(i) + 1);
     }
+}
+
+TEST_CASE("order expression accepts numeric source names", "[order]") {
+    const std::vector<colex::NamedSequence> sources = {
+        {"1", make_sequence(2)},
+        {"2", make_sequence(1)},
+        {"3", make_sequence(2)},
+        {"4", make_sequence(1)},
+    };
+    const colex::OrderExpression expression =
+        colex::OrderExpression::parse("(concat 1 2 (interleave 3 4))");
+    REQUIRE(expression.referenced_sources() ==
+            std::vector<std::string>{"1", "2", "3", "4"});
+
+    const colex::GlobalSequence global = expression.evaluate(sources);
+    REQUIRE(describe(global) == "1:1 1:2 2:1 3:1 4:1 3:2");
 }
 
 TEST_CASE("order expression reverses sources and subexpressions", "[order]") {
